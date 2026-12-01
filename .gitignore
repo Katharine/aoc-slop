@@ -1,5 +1,5 @@
 # Advent of Code fetched prose, puzzle inputs, and scratch cache
-.cache/
+cache/
 day*_part*.html
 *_input.txt
 
