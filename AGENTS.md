@@ -1,8 +1,34 @@
 # Agent Guide: Advent of Code 2026 (`curl` + `aocd`)
 
+- **Environment**: Managed with `uv` (`pyproject.toml`, `uv.lock`, `.python-version` pinned to Python `3.14`, virtualenv at `.venv/`). Run Python scripts and CLI tools via `uv run` with `AOCD_DIR=~/.config/aoc26-automated` (e.g., `AOCD_DIR=~/.config/aoc26-automated uv run python ...` or `AOCD_DIR=~/.config/aoc26-automated uv run aocd {n} 2026`).
+- **Sandbox execution**: Run `curl` (needs network access and `~/.config/aoc26-automated/curl.cfg`), `uv run` (needs `uv`, its managed Python, `~/.config/aoc26-automated/`, and network for `aocd`), and write/network `git` commands (`git add`, `git commit`, `git push`, since `.git/` writes and network are blocked in the sandbox) directly with `BypassSandbox: true` instead of trying them in the sandbox first. Keep purely local read-only commands (e.g., `date`, `git status`) sandboxed. Avoid command substitutions (`$(...)`, backticks) in shell commands so command prefix permissions match cleanly in unattended runs.
 - **Problem prose**: Fetch raw HTML from `https://adventofcode.com/2026/day/{n}` directly with `curl` and read it as-is. Do **not** use `aocd` structured prose/example helpers (`_get_prose`, `Page.from_raw`, `puzzle.examples`).
-- **Input & submission**: Use `aocd` (`advent-of-code-data` v2.2.1), always passing `day` and `year` explicitly (never rely on `from aocd import data` filename introspection).
-- **Auth**: Session token is stored in `~/.config/aocd/token`, loaded automatically by `aocd` (unless `AOC_SESSION` is set). Never print or log the token.
+- **Input & submission**: Use `aocd` (`advent-of-code-data` v2.2.1, installed in `.venv`), always passing `day` and `year` explicitly (never rely on `from aocd import data` filename introspection).
+- **Auth & `aocd` directory**: This project uses a dedicated `aocd` directory at `~/.config/aoc26-automated` (separate from the default `~/.config/aocd`), with the session token stored at `~/.config/aoc26-automated/token` and a matching `curl` config at `~/.config/aoc26-automated/curl.cfg` (`cookie = "session=<token>"`).
+  - For `aocd`, always set `AOCD_DIR=~/.config/aoc26-automated` so `aocd` reads `~/.config/aoc26-automated/token` and stores its caches (`token2id.json`, inputs, submissions) there instead of `~/.config/aocd` (note that `AOC_SESSION` or `AOCD_CONFIG_DIR`, if set in the environment, take precedence over `AOCD_DIR/token`).
+  - For `curl`, pass `-K ~/.config/aoc26-automated/curl.cfg` (do **not** use `$(cat ...)` command substitution, which disables command prefix matching).
+  - Never print, log, or commit the token or `curl.cfg`.
+
+---
+
+## Repository Layout
+
+- `README.md`: Overview of the repository.
+- `AGENTS.md`: This workflow guide.
+- `pyproject.toml`, `uv.lock`, `.python-version`: `uv` project definition (Python `3.14`, `advent-of-code-data>=2.2.1`, plus pre-installed solvers/math libraries: `z3-solver`, `networkx`, `numpy`, `scipy`, `sympy`, `shapely`).
+- `.gitignore`: Ignores `.venv/`, fetched `day*_part*.html` / `*_input.txt`, and Python/macOS artifacts.
+- `1/`, `2/`, `3/`, …: Per-day solution directories (e.g., `1/part1.py`, `1/part2.py`, `1/README.md`).
+- `.venv/` *(gitignored)*: Local `uv` virtual environment.
+- `~/.config/aoc26-automated/` *(outside repo)*: Dedicated `aocd` directory holding `token`, `curl.cfg`, `token2id.json`, and cached puzzle inputs/submissions.
+
+## Solutions & Languages
+
+- **Per-day directories**: Create a subdirectory for each day (`1/`, `2/`, `3/`, etc.). Once a part is solved, write the solution for each part into that directory (e.g., `part1.py`, `part2.py`).
+- **Flexible workflow**: You may write the solution file while working on the problem, or—for small problems, to save time—solve it first (e.g., invoking `python` directly) and write the solution file afterwards. The choice is yours.
+- **Prioritize speed over polish**: Total task time (including thinking, editing files, etc.) is more important than elegance. It is not necessary to clean up after yourself (e.g., removing debug prints or tidying code/temp files)—once an answer is known, carry on immediately.
+- **Any language**: Python is not mandatory; other languages are acceptable (use appropriate filenames such as `part1.rs`, `part1.go`, etc.). Whenever `aocd` is invoked—whether via Python or CLI—always specify `AOCD_DIR=~/.config/aoc26-automated`.
+- **No auto-submission**: Solution code must **not** submit answers automatically. Always keep solution files computation-only and run submission as a separate step.
+- **Document, commit & push after finishing the full day**: Only *after* the entire day is completed (both Part 1 and Part 2 accepted—not after Part 1 alone), write a `README.md` in that day's subdirectory (`{n}/README.md`) explaining the solution, then commit and push that day's directory (`git add {n}/`, `git commit`, `git push`).
 
 ---
 
@@ -11,7 +37,7 @@
 ### 1. Fetch Part 1 HTML (`curl`)
 
 ```bash
-curl -fsS -b "session=$(cat ~/.config/aocd/token)" \
+curl -fsS -K ~/.config/aoc26-automated/curl.cfg \
   "https://adventofcode.com/2026/day/${DAY}" -o "day${DAY}_part1.html"
 ```
 
@@ -19,19 +45,21 @@ Read `day{DAY}_part1.html` directly (do not strip or re-parse it into structured
 
 ### 2. Fetch Input Data (`aocd`)
 
+Run with `AOCD_DIR=~/.config/aoc26-automated` via `uv run`:
+
 ```python
 from aocd import get_data
 
-data = get_data(day=n, year=2026)  # CLI equivalent: aocd {n} 2026
+data = get_data(day=n, year=2026)  # CLI equivalent: AOCD_DIR=~/.config/aoc26-automated uv run aocd {n} 2026
 ```
 
-- Cached permanently at `~/.config/aocd/<user_id>/2026_{day:02d}_input.txt` (zero network requests after first fetch).
+- Cached permanently at `~/.config/aoc26-automated/<user_id>/2026_{day:02d}_input.txt` (zero network requests after first fetch).
 - Strips only trailing `\r\n`, preserving leading/trailing spaces on lines.
 - Raises `PuzzleLockedError` if locked; pass `block="q"` to wait quietly until unlock.
 
 ### 3. Solve & Submit Part 1
 
-Extract examples directly from `day{DAY}_part1.html`, test your solver on all examples and edge cases, then submit with **`reopen=False`** (prevents `aocd` from calling `webbrowser.open()` in headless environments):
+Extract examples directly from `day{DAY}_part1.html`, test your solver on all examples and edge cases, and then submit **as a separate step** (never inside the solution code itself), running with `AOCD_DIR=~/.config/aoc26-automated uv run python ...` and **`reopen=False`** (prevents `aocd` from calling `webbrowser.open()` in headless environments):
 
 ```python
 from aocd import submit
@@ -43,15 +71,16 @@ puzzle = Puzzle(year=2026, day=n)
 assert puzzle.answered_a, puzzle.submit_results[-1]
 ```
 
-- `aocd` logs submissions in `2026_{day:02d}_post.json` and locally blocks (returning `None`, no HTTP POST) duplicate guesses, already-solved parts, and guesses violating prior `"too high"` / `"too low"` feedback.
+- `aocd` logs submissions in `~/.config/aoc26-automated/<user_id>/2026_{day:02d}_post.json` and locally blocks (returning `None`, no HTTP POST) duplicate guesses, already-solved parts, and guesses violating prior `"too high"` / `"too low"` feedback.
 - On a wrong answer, check `puzzle.submit_results[-1]["message"]` for too-high/too-low hints and debug before retrying.
+- Ensure the Part 1 solution is saved in `{n}/` (e.g., `{n}/part1.py`).
 
 ### 4. Fetch Part 2 HTML (`curl`)
 
-After Part 1 is accepted, re-fetch the page **with the session cookie** (required to view the unlocked Part 2):
+After Part 1 is accepted, re-fetch the page **with the session cookie via `~/.config/aoc26-automated/curl.cfg`** (required to view the unlocked Part 2):
 
 ```bash
-curl -fsS -b "session=$(cat ~/.config/aocd/token)" \
+curl -fsS -K ~/.config/aoc26-automated/curl.cfg \
   "https://adventofcode.com/2026/day/${DAY}" -o "day${DAY}_part2.html"
 ```
 
@@ -59,14 +88,27 @@ Read `--- Part Two ---` directly from `day{DAY}_part2.html`. *(Note: AoC 2026 ha
 
 ### 5. Solve & Submit Part 2
 
-Reuse the same cached `get_data(day=n, year=2026)`, verify against Part 2 examples from `day{DAY}_part2.html`, and submit:
+Reuse the same cached `get_data(day=n, year=2026)`, verify against Part 2 examples from `day{DAY}_part2.html`, and submit **as a separate step** (with `AOCD_DIR=~/.config/aoc26-automated uv run python ...`):
 
 ```python
 submit(answer_b, part="b", day=n, year=2026, reopen=False)
 assert Puzzle(year=2026, day=n).answered_b
 ```
 
-`aocd` refuses to submit `answer_b == answer_a` or empty/`None` values (`AocdError`).
+`aocd` refuses to submit `answer_b == answer_a` or empty/`None` values (`AocdError`). Ensure the Part 2 solution is saved in `{n}/` (e.g., `{n}/part2.py`).
+
+### 6. Document, Commit & Push (After Full Day Completion)
+
+Only **after both Part 1 and Part 2 are completed and accepted** (do not spend time on this between parts):
+
+1. Create `{n}/README.md` explaining the solution for both parts.
+2. Stage, commit, and push that day's directory (run `git push` with `BypassSandbox: true`):
+
+```bash
+git add {n}/
+git commit -m "Day {n}: <puzzle title>"
+git push
+```
 
 ---
 
@@ -78,6 +120,7 @@ assert Puzzle(year=2026, day=n).answered_b
 
 ## Key Errors
 
+- **`AocdError: Missing session ID`**: `AOCD_DIR=~/.config/aoc26-automated` was not set (or `~/.config/aoc26-automated/token` is missing/empty).
 - **`DeadTokenError`** (or missing `--- Part Two ---` after Part 1 succeeds): Token expired/invalid—stop and ask the user for a new one.
 - **`PuzzleLockedError` / HTTP 404**: Not unlocked yet (00:00 EST).
 - **`AocdError`**: HTTP error, `None`/empty answer, or `answer_b == answer_a`.

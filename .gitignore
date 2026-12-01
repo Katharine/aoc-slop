@@ -1,0 +1,18 @@
+# Advent of Code fetched prose & puzzle inputs
+day*_part*.html
+*_input.txt
+
+# Python & uv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# macOS
+.DS_Store
