@@ -16,15 +16,16 @@
 - `README.md`: Overview of the repository.
 - `AGENTS.md`: This workflow guide.
 - `pyproject.toml`, `uv.lock`, `.python-version`: `uv` project definition (Python `3.14`, `advent-of-code-data>=2.2.1`, plus pre-installed solvers/math libraries: `z3-solver`, `networkx`, `numpy`, `scipy`, `sympy`, `shapely`).
-- `.gitignore`: Ignores `.venv/`, fetched `day*_part*.html` / `*_input.txt`, and Python/macOS artifacts.
+- `.gitignore`: Ignores `.venv/`, `.cache/`, fetched `day*_part*.html` / `*_input.txt`, and Python/macOS artifacts.
 - `<year>/<day>/`: Per-year, per-day solution directories (e.g., `2026/1/part1.py`, `2026/1/part2.py`, `2026/1/README.md`).
 - `.venv/` *(gitignored)*: Local `uv` virtual environment.
+- `.cache/` *(gitignored)*: Local directory for fetched puzzle HTML (`{year}_day{day}_part1.html`, `{year}_day{day}_part2.html`) and any temporary/input files—keep these out of the repo root.
 - `~/.config/aoc26-automated/` *(outside repo)*: Dedicated `aocd` directory holding `token`, `curl.cfg`, `token2id.json`, and cached puzzle inputs/submissions.
 
 ## Solutions & Languages
 
 - **Year and day directories**: Place solutions in a year subdirectory with a subdirectory for each day (`{year}/{day}/`, e.g., `2026/1/`, `2026/2/`, etc.). Once a part is solved, write the solution for each part into that directory (e.g., `part1.py`, `part2.py`).
-- **Assume a fresh day (no probing)**: Assume the current day's directory and files (`{year}/{day}/`, `day{day}_part*.html`, etc.) do not yet exist—go ahead and optimistically fetch/create them directly without checking or listing directories first.
+- **Assume a fresh day (no probing)**: Assume the current day's directory and files (`{year}/{day}/`, `.cache/{year}_day{day}_part*.html`, etc.) do not yet exist—go ahead and optimistically fetch/create them directly without checking or listing directories first.
 - **Flexible workflow**: You may write the solution file while working on the problem, or—for small problems, to save time—solve it first (e.g., invoking `python` directly) and write the solution file afterwards. The choice is yours.
 - **Prioritize speed over polish**: Total task time (including thinking, editing files, etc.) is more important than elegance. It is not necessary to clean up after yourself (e.g., removing debug prints or tidying code/temp files)—once an answer is known, carry on immediately.
 - **Any language**: Python is not mandatory; other languages are acceptable (use appropriate filenames such as `part1.rs`, `part1.go`, etc.). Whenever `aocd` is invoked—whether via Python or CLI—always specify `AOCD_DIR=~/.config/aoc26-automated`.
@@ -38,11 +39,11 @@
 ### 1. Fetch Part 1 HTML (`curl`)
 
 ```bash
-curl -fsS -K ~/.config/aoc26-automated/curl.cfg \
-  "https://adventofcode.com/${YEAR}/day/${DAY}" -o "day${DAY}_part1.html"
+curl --create-dirs -fsS -K ~/.config/aoc26-automated/curl.cfg \
+  "https://adventofcode.com/${YEAR}/day/${DAY}" -o ".cache/${YEAR}_day${DAY}_part1.html"
 ```
 
-Read `day{DAY}_part1.html` directly (do not strip or re-parse it into structured objects). Puzzles unlock at **00:00 EST**; HTTP 404 means the day is still locked—wait rather than polling.
+Read `.cache/${YEAR}_day${DAY}_part1.html` directly (do not strip or re-parse it into structured objects). Puzzles unlock at **00:00 EST**; HTTP 404 means the day is still locked—wait rather than polling. Keep fetched HTML and any scratch/input files in `.cache/`, not the repo root.
 
 ### 2. Fetch Input Data (`aocd`)
 
@@ -54,13 +55,13 @@ from aocd import get_data
 data = get_data(day=day, year=year)  # CLI equivalent: AOCD_DIR=~/.config/aoc26-automated uv run aocd {day} {year}
 ```
 
-- Cached permanently at `~/.config/aoc26-automated/<user_id>/{year}_{day:02d}_input.txt` (zero network requests after first fetch).
+- Cached permanently at `~/.config/aoc26-automated/<user_id>/{year}_{day:02d}_input.txt` (zero network requests after first fetch). Do not save `*_input.txt` files in the repo root (if you need a local copy for another language, write it under `.cache/`).
 - Strips only trailing `\r\n`, preserving leading/trailing spaces on lines.
 - Raises `PuzzleLockedError` if locked; pass `block="q"` to wait quietly until unlock.
 
 ### 3. Solve & Submit Part 1
 
-Extract examples directly from `day{DAY}_part1.html`, test your solver on all examples and edge cases, and then submit **as a separate step** (never inside the solution code itself), running with `AOCD_DIR=~/.config/aoc26-automated uv run python ...` and **`reopen=False`** (prevents `aocd` from calling `webbrowser.open()` in headless environments):
+Extract examples directly from `.cache/${YEAR}_day${DAY}_part1.html`, test your solver on all examples and edge cases, and then submit **as a separate step** (never inside the solution code itself), running with `AOCD_DIR=~/.config/aoc26-automated uv run python ...` and **`reopen=False`** (prevents `aocd` from calling `webbrowser.open()` in headless environments):
 
 ```python
 from aocd import submit
@@ -81,15 +82,15 @@ assert puzzle.answered_a, puzzle.submit_results[-1]
 After Part 1 is accepted, re-fetch the page **with the session cookie via `~/.config/aoc26-automated/curl.cfg`** (required to view the unlocked Part 2):
 
 ```bash
-curl -fsS -K ~/.config/aoc26-automated/curl.cfg \
-  "https://adventofcode.com/${YEAR}/day/${DAY}" -o "day${DAY}_part2.html"
+curl --create-dirs -fsS -K ~/.config/aoc26-automated/curl.cfg \
+  "https://adventofcode.com/${YEAR}/day/${DAY}" -o ".cache/${YEAR}_day${DAY}_part2.html"
 ```
 
-Read `--- Part Two ---` directly from `day{DAY}_part2.html`. *(Note: AoC 2025+ has 12 days / 24 stars—on Day 12, `aocd` automatically claims Part 2 with `"done"` once 23 stars are collected; earlier years have 25 days / 50 stars.)*
+Read `--- Part Two ---` directly from `.cache/${YEAR}_day${DAY}_part2.html`. *(Note: AoC 2025+ has 12 days / 24 stars—on Day 12, `aocd` automatically claims Part 2 with `"done"` once 23 stars are collected; earlier years have 25 days / 50 stars.)*
 
 ### 5. Solve & Submit Part 2
 
-Reuse the same cached `get_data(day=day, year=year)`, verify against Part 2 examples from `day{DAY}_part2.html`, and submit **as a separate step** (with `AOCD_DIR=~/.config/aoc26-automated uv run python ...`):
+Reuse the same cached `get_data(day=day, year=year)`, verify against Part 2 examples from `.cache/${YEAR}_day${DAY}_part2.html`, and submit **as a separate step** (with `AOCD_DIR=~/.config/aoc26-automated uv run python ...`):
 
 ```python
 submit(answer_b, part="b", day=day, year=year, reopen=False)
