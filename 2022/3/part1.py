@@ -1,0 +1,36 @@
+from aocd import get_data
+
+EXAMPLE = """\
+vJrwpWtwJgWrhcsFMMfFFhFp
+jqHRNqRjqzjGDLGLrsFMfFZSrLrFZsSL
+PmmdzqPrVvPwwTWBwg
+wMqvLMZHhHMvwLHjbvcjnnSBnvTQFn
+ttgJtRGJQctTZtZT
+CrZsJsPPZsGzwwsLwLmpwMDw"""
+
+
+def priority(item: str) -> int:
+    if "a" <= item <= "z":
+        return ord(item) - ord("a") + 1
+    if "A" <= item <= "Z":
+        return ord(item) - ord("A") + 27
+    raise ValueError(f"Invalid item: {item!r}")
+
+
+def solve(data: str) -> int:
+    total = 0
+    for line in data.splitlines():
+        if not line:
+            continue
+        assert len(line) % 2 == 0
+        mid = len(line) // 2
+        common = set(line[:mid]) & set(line[mid:])
+        assert len(common) == 1, f"Expected 1 common item, got {common}"
+        total += priority(next(iter(common)))
+    return total
+
+
+if __name__ == "__main__":
+    assert solve(EXAMPLE) == 157
+    data = get_data(day=3, year=2022)
+    print(solve(data))
