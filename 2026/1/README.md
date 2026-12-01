@@ -19,6 +19,6 @@ Time complexity is $O(N + K \log K)$ (or $O(N)$ to count plus sorting $K$ distin
 ## Running
 
 ```bash
-AOCD_DIR=~/.config/aoc26-automated uv run python 1/part1.py
-AOCD_DIR=~/.config/aoc26-automated uv run python 1/part2.py
+AOCD_DIR=~/.config/aoc26-automated uv run python 2026/1/part1.py
+AOCD_DIR=~/.config/aoc26-automated uv run python 2026/1/part2.py
 ```
