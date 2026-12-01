@@ -24,6 +24,7 @@
 ## Solutions & Languages
 
 - **Year and day directories**: Place solutions in a year subdirectory with a subdirectory for each day (`{year}/{day}/`, e.g., `2026/1/`, `2026/2/`, etc.). Once a part is solved, write the solution for each part into that directory (e.g., `part1.py`, `part2.py`).
+- **Assume a fresh day (no probing)**: Assume the current day's directory and files (`{year}/{day}/`, `day{day}_part*.html`, etc.) do not yet exist—go ahead and optimistically fetch/create them directly without checking or listing directories first.
 - **Flexible workflow**: You may write the solution file while working on the problem, or—for small problems, to save time—solve it first (e.g., invoking `python` directly) and write the solution file afterwards. The choice is yours.
 - **Prioritize speed over polish**: Total task time (including thinking, editing files, etc.) is more important than elegance. It is not necessary to clean up after yourself (e.g., removing debug prints or tidying code/temp files)—once an answer is known, carry on immediately.
 - **Any language**: Python is not mandatory; other languages are acceptable (use appropriate filenames such as `part1.rs`, `part1.go`, etc.). Whenever `aocd` is invoked—whether via Python or CLI—always specify `AOCD_DIR=~/.config/aoc26-automated`.
